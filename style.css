@@ -167,7 +167,7 @@ legend + * { clear: both; }
 
 .handles { display: grid; gap: 8px; }
 
-input[type="text"], input[type="password"], input[type="date"] {
+input[type="text"], input[type="password"], input[type="date"], textarea {
   font: inherit;
   padding: 12px 14px;
   border: 2px solid var(--line);
@@ -176,7 +176,10 @@ input[type="text"], input[type="password"], input[type="date"] {
   color: var(--ink);
 }
 
-input:focus { outline: none; border-color: var(--rose); }
+textarea { width: 100%; resize: vertical; min-height: 110px; line-height: 1.45; }
+.question > .hint { clear: both; margin: -6px 0 10px; }
+
+input:focus, textarea:focus { outline: none; border-color: var(--rose); }
 
 .submit {
   font: inherit;
@@ -230,11 +233,18 @@ input:focus { outline: none; border-color: var(--rose); }
 .handles-list li { margin: 4px 0; }
 .handles-list .count { margin-left: 8px; color: var(--muted); font-size: 0.85rem; }
 
+.notes-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.notes-list li { padding: 10px 12px; border-radius: 12px; background: #fffaf3; border: 1px solid var(--line); }
+.note-text { margin: 0; white-space: pre-wrap; }
+.note-meta { margin: 4px 0 0; color: var(--muted); font-size: 0.82rem; }
+
 .section { margin-top: 32px; }
 .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 16px; background: #fff; }
 table { border-collapse: collapse; width: 100%; font-size: 0.85rem; }
 th, td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
 th { background: var(--rose-soft); white-space: nowrap; }
+.nowrap { white-space: nowrap; }
+.note-cell { min-width: 220px; white-space: pre-wrap; }
 
 @media (max-width: 520px) {
   .top { padding: 10px 12px; }

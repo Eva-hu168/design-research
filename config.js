@@ -64,4 +64,9 @@ export const QUESTIONS = {
   influencers: {
     title: "Could you recommend 3 Instagram influencers that you like?",
   },
+  note: {
+    title: "Notes",
+    hint: "Optional. The respondent's background and anything worth keeping from the conversation.",
+    maxLength: 2000,
+  },
 };

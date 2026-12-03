@@ -90,6 +90,27 @@ function influencers(rows, number) {
   return card;
 }
 
+const stamp = (row) => new Date(row.created_at).toLocaleString();
+
+function notes(rows, number) {
+  const card = el("section", { class: "card" },
+    el("h3", {}, el("span", { class: "num" }, `${number}`), QUESTIONS.note.title));
+  const written = rows.filter((row) => row.note);
+  if (!written.length) {
+    card.append(el("p", { class: "hint" }, "No notes yet."));
+    return card;
+  }
+  const list = el("ul", { class: "notes-list" });
+  for (const row of written) {
+    list.append(el("li", {}, el("p", { class: "note-text" }, row.note),
+      el("p", { class: "note-meta" }, `${stamp(row)} · ${label("product", row.product)}${row.ip ? ` · ${row.ip}` : ""}`)));
+  }
+  card.append(list);
+  return card;
+}
+
+const cards = { influencers, note: notes };
+
 function render() {
   const rows = visible();
   total.textContent = `${rows.length} ${rows.length === 1 ? "response" : "responses"}${rows.length !== all.length ? ` of ${all.length}` : ""}`;
@@ -97,18 +118,21 @@ function render() {
   let number = 0;
   for (const name of Object.keys(QUESTIONS)) {
     number += 1;
-    summary.append(name === "influencers" ? influencers(rows, number) : bars(name, rows, number));
+    summary.append(cards[name] ? cards[name](rows, number) : bars(name, rows, number));
   }
-  const head = el("tr", {}, ...["Time", "Bought gummies", "Brand", "Product", "Shape", "Packaging", "Benefits", "Influencers"].map((h) => el("th", {}, h)));
+  const head = el("tr", {}, ...["Submitted", "IP", "Bought gummies", "Brand", "Product", "Shape", "Packaging", "Benefits",
+    "Influencers", "Note"].map((h) => el("th", {}, h)));
   table.replaceChildren(el("thead", {}, head), el("tbody", {}, ...rows.map((row) => el("tr", {},
-    el("td", {}, new Date(row.created_at).toLocaleString()),
+    el("td", { class: "nowrap" }, stamp(row)),
+    el("td", { class: "nowrap" }, row.ip ?? ""),
     el("td", {}, label("bought_gummies", row.bought_gummies)),
     el("td", {}, label("brand", row.brand)),
     el("td", {}, label("product", row.product)),
     el("td", {}, label("shape", row.shape)),
     el("td", {}, label("packaging", row.packaging)),
     el("td", {}, row.benefits.map((b) => label("benefits", b)).join("; ")),
-    el("td", {}, (row.influencers ?? []).join(", "))))));
+    el("td", {}, (row.influencers ?? []).join(", ")),
+    el("td", { class: "note-cell" }, row.note ?? "")))));
 }
 
 function csv() {
@@ -117,10 +141,11 @@ function csv() {
     const text = String(v);
     return `"${(/^[\s\x00-\x1f]*[=+\-@]/.test(text) ? `'${text}` : text).replaceAll('"', '""')}"`;
   };
-  const lines = [["time", "bought_gummies", "brand", "product", "shape", "packaging", "benefits", "influencers"].join(",")];
+  const lines = [["submitted_at", "ip", "bought_gummies", "brand", "product", "shape", "packaging", "benefits", "influencers",
+    "note"].join(",")];
   for (const row of visible()) {
-    lines.push([row.created_at, row.bought_gummies, row.brand, row.product, row.shape, row.packaging,
-      row.benefits.join("; "), (row.influencers ?? []).join("; ")].map(quote).join(","));
+    lines.push([row.created_at, row.ip ?? "", row.bought_gummies, row.brand, row.product, row.shape, row.packaging,
+      row.benefits.join("; "), (row.influencers ?? []).join("; "), row.note ?? ""].map(quote).join(","));
   }
   const link = el("a", { href: URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv" })), download: `herfect-${SURVEY}.csv` });
   link.click();

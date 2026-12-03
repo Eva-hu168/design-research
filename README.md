@@ -2,17 +2,17 @@
 
 Consumer interview for Herfect daily gummies.
 
-- **[Quick Questions](https://eva-hu168.github.io/design-research/)**: seven short questions for respondents; answers are saved on submit.
+- **[Quick Questions](https://eva-hu168.github.io/design-research/)**: seven short questions and an optional note (the respondent's background, notes from the conversation); answers are saved on submit.
 - **[Results](https://eva-hu168.github.io/design-research/results.html)**: every answer, counted per question with shares, a table of all responses, date filters and a CSV download. Opens with the team passcode.
 
 ## How it works
 
-Plain HTML, CSS and JavaScript, published with GitHub Pages from `main`. Answers go to a Supabase table that the page's publishable key may insert into but not read; the Results page reads them through a database function that checks the passcode.
+Plain HTML, CSS and JavaScript, published with GitHub Pages from `main`. Answers go to a Supabase table that the page's publishable key may insert into but not read; the Results page reads them through a database function that checks the passcode. Besides the answers, the database stamps each response with its own submission time and the submitter's IP address as the API gateway saw it; values sent by the page for either are replaced.
 
 | File | Holds |
 |---|---|
 | `index.html`, `questions.js` | the questionnaire and its submit |
-| `results.html`, `results.js` | the passcode gate, the per-question summary, the table and the CSV export |
+| `results.html`, `results.js` | the passcode gate, the per-question summary with every note, the table (submission time, IP, answers, note) and the CSV export |
 | `config.js` | the Supabase URL and publishable key, the survey id and every question with its options |
 | `style.css` | both pages |
 | `assets/` | the option images |

@@ -50,10 +50,21 @@ function influencerQuestion(number, question) {
   return set;
 }
 
+function noteQuestion(number, question) {
+  const set = el("fieldset", { class: "question", "data-name": "note" });
+  set.append(el("legend", {}, el("span", { class: "num" }, `${number}`), question.title));
+  set.append(el("p", { class: "hint" }, question.hint));
+  set.append(el("textarea", { name: "note", rows: "4", maxlength: String(question.maxLength), "aria-label": question.title,
+    placeholder: "e.g. 27, works in finance, does Pilates twice a week; liked the cat shape, asked about sugar" }));
+  return set;
+}
+
+const builders = { influencers: influencerQuestion, note: noteQuestion };
+
 let number = 0;
 for (const [name, question] of Object.entries(QUESTIONS)) {
   number += 1;
-  host.append(name === "influencers" ? influencerQuestion(number, question) : choiceQuestion(name, number, question));
+  host.append(builders[name] ? builders[name](number, question) : choiceQuestion(name, number, question));
 }
 
 function answers() {
@@ -68,6 +79,7 @@ function answers() {
     packaging: one("packaging"),
     benefits: data.getAll("benefits"),
     influencers: data.getAll("influencers").map((h) => h.trim()).filter(Boolean),
+    note: data.get("note").trim() || null,
   };
 }
 
