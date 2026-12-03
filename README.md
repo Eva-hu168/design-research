@@ -7,7 +7,7 @@ Consumer interview for Herfect daily gummies.
 
 ## How it works
 
-Plain HTML, CSS and JavaScript, published with GitHub Pages from `main`. Answers go to a Supabase table that the page's publishable key may insert into but not read; the Results page reads them through a database function that checks the passcode. Besides the answers, the database stamps each response with its own submission time and the submitter's IP address as the API gateway saw it; values sent by the page for either are replaced.
+Plain HTML, CSS and JavaScript, published with GitHub Pages from `main`. Answers go to a Supabase table that the page's publishable key may insert into but not read; the Results page reads them through a database function that checks the passcode. Besides the answers, the database stamps each response with its own submission time and the client address that Supabase's Cloudflare edge forwarded (`cf-connecting-ip`); values the page sends for either are replaced. The address is the one the request came from, so a VPN, proxy or shared network shows its own.
 
 | File | Holds |
 |---|---|
