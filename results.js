@@ -1,4 +1,4 @@
-import { QUESTIONS, SUPABASE_KEY, SUPABASE_URL, SURVEY } from "./config.js";
+import { CURRENT, SUPABASE_KEY, SUPABASE_URL, SURVEYS } from "./config.js";
 
 const gate = document.getElementById("gate");
 const gateError = document.getElementById("gate-error");
@@ -6,10 +6,12 @@ const report = document.getElementById("report");
 const summary = document.getElementById("summary");
 const total = document.getElementById("total");
 const table = document.getElementById("rows");
+const rounds = document.getElementById("rounds");
 const from = document.getElementById("from");
 const to = document.getElementById("to");
 // Kept for this tab only, so a refresh does not ask again; the database checks it on every load.
 const KEY = "herfect-interview-passcode";
+let survey = CURRENT;
 let all = [];
 
 function el(tag, attrs = {}, ...children) {
@@ -19,13 +21,24 @@ function el(tag, attrs = {}, ...children) {
   return node;
 }
 
-const label = (name, id) => QUESTIONS[name].options.find((o) => o.id === id)?.label ?? id;
+const questions = () => SURVEYS[survey].questions;
+const optionLabel = (q, id) => q.options?.find((o) => o.id === id)?.label ?? id;
+const stamp = (row) => new Date(row.created_at).toLocaleString();
+
+// An answer as text: option labels, with the "Other" text in place of the word Other.
+function answerText(q, row) {
+  if (q.type === "handles") return (row[q.key] ?? []).join(", ");
+  if (q.type === "note") return row[q.key] ?? "";
+  const other = q.options.find((o) => o.other);
+  return [].concat(row[q.key] ?? []).map((id) =>
+    other && id === other.id && row[other.other] ? `Other: ${row[other.other]}` : optionLabel(q, id)).join("; ");
+}
 
 async function load(passcode) {
   const response = await fetch(`${SUPABASE_URL}/rest/v1/rpc/interview_results`, {
     method: "POST",
     headers: { apikey: SUPABASE_KEY, "Content-Type": "application/json" },
-    body: JSON.stringify({ p_survey: SURVEY, p_passcode: passcode }),
+    body: JSON.stringify({ p_survey: survey, p_passcode: passcode }),
   });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   return response.json();
@@ -40,43 +53,44 @@ function visible() {
   });
 }
 
-function bars(name, rows, number) {
-  const question = QUESTIONS[name];
-  const counts = new Map(question.options.map((o) => [o.id, 0]));
-  for (const row of rows) {
-    const values = Array.isArray(row[name]) ? row[name] : [row[name]];
-    for (const v of values) counts.set(v, (counts.get(v) ?? 0) + 1);
-  }
-  // Single-choice shares are of respondents; for the pick-three question too, so the shares sum to 300%.
+function heading(number, q) {
+  return el("h3", {}, el("span", { class: "num" }, `${number}`), q.title);
+}
+
+function bars(q, rows, number) {
+  const counts = new Map(q.options.map((o) => [o.id, 0]));
+  for (const row of rows) for (const v of [].concat(row[q.key] ?? [])) counts.set(v, (counts.get(v) ?? 0) + 1);
+  // Shares are of respondents, also for multi-pick questions, so their shares add up to more than 100%.
   const n = rows.length || 1;
   const top = Math.max(...counts.values());
-  const ordered = [...counts.entries()].sort((a, b) => b[1] - a[1]);
-  const card = el("section", { class: "card" },
-    el("h3", {}, el("span", { class: "num" }, `${number}`), question.title));
-  if (question.pick) card.append(el("p", { class: "hint" }, `Each respondent picked ${question.pick}; shares are of respondents.`));
-  for (const [id, count] of ordered) {
-    const option = question.options.find((o) => o.id === id);
+  const card = el("section", { class: "card" }, heading(number, q));
+  if (q.type === "multi") card.append(el("p", { class: "hint" },
+    `Each respondent picked ${q.pick ?? `up to ${q.max}`}; shares are of respondents.`));
+  for (const [id, count] of [...counts.entries()].sort((a, b) => b[1] - a[1])) {
+    const option = q.options.find((o) => o.id === id);
     const share = Math.round((count / n) * 100);
-    const row = el("div", { class: `bar-row${count === top && count > 0 ? " lead" : ""}` });
-    if (option?.img) row.append(el("img", { src: option.img, alt: "" }));
-    row.append(el("span", { class: "bar-label" }, option?.label ?? id, option?.note ? el("small", {}, ` ${option.note}`) : ""),
-      el("span", { class: "bar" }, el("span", { class: "fill", style: `width:${share}%` })),
+    const line = el("div", { class: `bar-row${count === top && count > 0 ? " lead" : ""}` });
+    if (option?.img) line.append(el("img", { src: option.img, alt: "" }));
+    line.append(el("span", { class: "bar-label" }, option?.label ?? id, option?.note ? el("small", {}, ` ${option.note}`) : ""),
+      el("span", { class: "bar" }, el("span", { class: "fill", style: `width:${Math.min(share, 100)}%` })),
       el("span", { class: "bar-value" }, `${count} · ${share}%`));
-    card.append(row);
+    card.append(line);
   }
+  const other = q.options.find((o) => o.other);
+  const written = other ? rows.map((row) => row[other.other]).filter(Boolean) : [];
+  if (written.length) card.append(el("p", { class: "others" }, el("strong", {}, "Other answers: "), written.join(" · ")));
   return card;
 }
 
-function influencers(rows, number) {
+function handles(q, rows, number) {
   const counts = new Map();
   for (const row of rows) {
-    for (const raw of row.influencers ?? []) {
+    for (const raw of row[q.key] ?? []) {
       const handle = raw.trim().replace(/^@?/, "@").toLowerCase();
       if (handle !== "@") counts.set(handle, (counts.get(handle) ?? 0) + 1);
     }
   }
-  const card = el("section", { class: "card" },
-    el("h3", {}, el("span", { class: "num" }, `${number}`), QUESTIONS.influencers.title));
+  const card = el("section", { class: "card" }, heading(number, q));
   if (!counts.size) {
     card.append(el("p", { class: "hint" }, "No influencers named yet."));
     return card;
@@ -90,49 +104,33 @@ function influencers(rows, number) {
   return card;
 }
 
-const stamp = (row) => new Date(row.created_at).toLocaleString();
-
-function notes(rows, number) {
-  const card = el("section", { class: "card" },
-    el("h3", {}, el("span", { class: "num" }, `${number}`), QUESTIONS.note.title));
-  const written = rows.filter((row) => row.note);
+function notes(q, rows, number) {
+  const card = el("section", { class: "card" }, heading(number, q));
+  const written = rows.filter((row) => row[q.key]);
   if (!written.length) {
     card.append(el("p", { class: "hint" }, "No notes yet."));
     return card;
   }
   const list = el("ul", { class: "notes-list" });
   for (const row of written) {
-    list.append(el("li", {}, el("p", { class: "note-text" }, row.note),
-      el("p", { class: "note-meta" }, `${stamp(row)} · ${label("product", row.product)}${row.ip ? ` · ${row.ip}` : ""}`)));
+    list.append(el("li", {}, el("p", { class: "note-text" }, row[q.key]),
+      el("p", { class: "note-meta" }, `${stamp(row)}${row.ip ? ` · ${row.ip}` : ""}`)));
   }
   card.append(list);
   return card;
 }
 
-const cards = { influencers, note: notes };
+const cards = { single: bars, multi: bars, handles, note: notes };
 
 function render() {
   const rows = visible();
   total.textContent = `${rows.length} ${rows.length === 1 ? "response" : "responses"}${rows.length !== all.length ? ` of ${all.length}` : ""}`;
-  summary.replaceChildren();
-  let number = 0;
-  for (const name of Object.keys(QUESTIONS)) {
-    number += 1;
-    summary.append(cards[name] ? cards[name](rows, number) : bars(name, rows, number));
-  }
-  const head = el("tr", {}, ...["Submitted", "IP", "Bought gummies", "Brand", "Product", "Shape", "Packaging", "Benefits",
-    "Influencers", "Note"].map((h) => el("th", {}, h)));
+  summary.replaceChildren(...questions().map((q, i) => cards[q.type](q, rows, i + 1)));
+  const head = el("tr", {}, ...["Submitted", "IP", ...questions().map((q) => q.short)].map((h) => el("th", {}, h)));
   table.replaceChildren(el("thead", {}, head), el("tbody", {}, ...rows.map((row) => el("tr", {},
     el("td", { class: "nowrap" }, stamp(row)),
     el("td", { class: "nowrap" }, row.ip ?? ""),
-    el("td", {}, label("bought_gummies", row.bought_gummies)),
-    el("td", {}, label("brand", row.brand)),
-    el("td", {}, label("product", row.product)),
-    el("td", {}, label("shape", row.shape)),
-    el("td", {}, label("packaging", row.packaging)),
-    el("td", {}, row.benefits.map((b) => label("benefits", b)).join("; ")),
-    el("td", {}, (row.influencers ?? []).join(", ")),
-    el("td", { class: "note-cell" }, row.note ?? "")))));
+    ...questions().map((q) => el("td", { class: q.type === "note" ? "note-cell" : "" }, answerText(q, row)))))));
 }
 
 function csv() {
@@ -141,15 +139,26 @@ function csv() {
     const text = String(v);
     return `"${(/^[\s\x00-\x1f]*[=+\-@]/.test(text) ? `'${text}` : text).replaceAll('"', '""')}"`;
   };
-  const lines = [["submitted_at", "ip", "bought_gummies", "brand", "product", "shape", "packaging", "benefits", "influencers",
-    "note"].join(",")];
+  const lines = [["submitted_at", "ip", ...questions().map((q) => q.key)].join(",")];
   for (const row of visible()) {
-    lines.push([row.created_at, row.ip ?? "", row.bought_gummies, row.brand, row.product, row.shape, row.packaging,
-      row.benefits.join("; "), (row.influencers ?? []).join("; "), row.note ?? ""].map(quote).join(","));
+    lines.push([row.created_at, row.ip ?? "", ...questions().map((q) => answerText(q, row))].map(quote).join(","));
   }
-  const link = el("a", { href: URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv" })), download: `herfect-${SURVEY}.csv` });
+  const link = el("a", { href: URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv" })), download: `herfect-${survey}.csv` });
   link.click();
   URL.revokeObjectURL(link.href);
+}
+
+function showRounds() {
+  rounds.replaceChildren(...Object.entries(SURVEYS).map(([id, s]) => {
+    const tab = el("button", { type: "button", role: "tab", "aria-selected": String(id === survey) }, s.label);
+    tab.addEventListener("click", () => {
+      if (id === survey) return;
+      survey = id;
+      showRounds();
+      open(sessionStorage.getItem(KEY) ?? "");
+    });
+    return tab;
+  }));
 }
 
 async function open(passcode) {
@@ -184,5 +193,6 @@ to.addEventListener("change", render);
 document.getElementById("refresh").addEventListener("click", () => open(sessionStorage.getItem(KEY) ?? ""));
 document.getElementById("csv").addEventListener("click", csv);
 
+showRounds();
 const saved = sessionStorage.getItem(KEY);
 if (saved) open(saved);

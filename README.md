@@ -2,8 +2,8 @@
 
 Consumer interview for Herfect daily gummies.
 
-- **[Quick Questions](https://eva-hu168.github.io/design-research/)**: seven short questions and an optional note (the respondent's background, notes from the conversation); answers are saved on submit.
-- **[Results](https://eva-hu168.github.io/design-research/results.html)**: every answer, counted per question with shares, a table of all responses, date filters and a CSV download. Opens with the team passcode.
+- **[Quick Questions](https://eva-hu168.github.io/design-research/)**: the current round (round 2, `microgreen-1205`): nine short questions and an optional note (the respondent's background, notes from the conversation); answers are saved on submit. Pictures sit two across on a phone, and ⤢ opens one full size.
+- **[Results](https://eva-hu168.github.io/design-research/results.html)**: per round, every answer counted per question with shares, "Other" answers, a table of all responses, date filters and a CSV download. Opens with the team passcode; the round buttons switch between round 2 and round 1 (`microgreen-1125`).
 
 ## How it works
 
@@ -13,10 +13,10 @@ Plain HTML, CSS and JavaScript, published with GitHub Pages from `main`. Answers
 |---|---|
 | `index.html`, `questions.js` | the questionnaire and its submit |
 | `results.html`, `results.js` | the passcode gate, the per-question summary with every note, the table (submission time, IP, answers, note) and the CSV export |
-| `config.js` | the Supabase URL and publishable key, the survey id and every question with its options |
+| `config.js` | the Supabase URL and publishable key, `CURRENT` (the round the questionnaire collects) and every round's questions with their options, columns and picture layout |
 | `style.css` | both pages |
 | `assets/` | the option images |
 
-To change a question, edit `config.js`; the answer columns and their allowed values are checked by the database too, so a new option needs the table's check constraint updated as well.
+Both rounds share one table; each round's required answers are enforced by a database check. To change a question, edit `config.js`; the answer columns and their allowed values are checked by the database too, so a new option needs the table's check constraints updated as well. A new round gets a new survey id in `config.js`, the insert policy and the round check, and a passcode row.
 
 Preview locally with `python3 -m http.server`, then open `http://localhost:8000`.
