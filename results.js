@@ -11,8 +11,12 @@ const from = document.getElementById("from");
 const to = document.getElementById("to");
 // Kept for this tab only, so a refresh does not ask again; the database checks it on every load.
 const KEY = "herfect-interview-passcode";
-let survey = CURRENT;
-let all = [];
+// The round whose tab is selected, and the round whose rows are on screen. They differ only while a load is in flight.
+let selected = CURRENT;
+let shown = { survey: CURRENT, rows: [] };
+// INVARIANT: only the newest load may replace `shown`; an older reply that arrives late is dropped.
+let latest = 0;
+const csvButton = document.getElementById("csv");
 
 function el(tag, attrs = {}, ...children) {
   const node = document.createElement(tag);
@@ -21,7 +25,7 @@ function el(tag, attrs = {}, ...children) {
   return node;
 }
 
-const questions = () => SURVEYS[survey].questions;
+const questions = () => SURVEYS[shown.survey].questions;
 const optionLabel = (q, id) => q.options?.find((o) => o.id === id)?.label ?? id;
 const stamp = (row) => new Date(row.created_at).toLocaleString();
 
@@ -34,7 +38,7 @@ function answerText(q, row) {
     other && id === other.id && row[other.other] ? `Other: ${row[other.other]}` : optionLabel(q, id)).join("; ");
 }
 
-async function load(passcode) {
+async function load(passcode, survey) {
   const response = await fetch(`${SUPABASE_URL}/rest/v1/rpc/interview_results`, {
     method: "POST",
     headers: { apikey: SUPABASE_KEY, "Content-Type": "application/json" },
@@ -47,7 +51,7 @@ async function load(passcode) {
 function visible() {
   const start = from.value ? new Date(`${from.value}T00:00:00`) : null;
   const end = to.value ? new Date(`${to.value}T23:59:59.999`) : null;
-  return all.filter((row) => {
+  return shown.rows.filter((row) => {
     const at = new Date(row.created_at);
     return (!start || at >= start) && (!end || at <= end);
   });
@@ -124,6 +128,7 @@ const cards = { single: bars, multi: bars, handles, note: notes };
 
 function render() {
   const rows = visible();
+  const all = shown.rows;
   total.textContent = `${rows.length} ${rows.length === 1 ? "response" : "responses"}${rows.length !== all.length ? ` of ${all.length}` : ""}`;
   summary.replaceChildren(...questions().map((q, i) => cards[q.type](q, rows, i + 1)));
   const head = el("tr", {}, ...["Submitted", "IP", ...questions().map((q) => q.short)].map((h) => el("th", {}, h)));
@@ -143,17 +148,17 @@ function csv() {
   for (const row of visible()) {
     lines.push([row.created_at, row.ip ?? "", ...questions().map((q) => answerText(q, row))].map(quote).join(","));
   }
-  const link = el("a", { href: URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv" })), download: `herfect-${survey}.csv` });
+  const link = el("a", { href: URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv" })), download: `herfect-${shown.survey}.csv` });
   link.click();
   URL.revokeObjectURL(link.href);
 }
 
 function showRounds() {
   rounds.replaceChildren(...Object.entries(SURVEYS).map(([id, s]) => {
-    const tab = el("button", { type: "button", role: "tab", "aria-selected": String(id === survey) }, s.label);
+    const tab = el("button", { type: "button", role: "tab", "aria-selected": String(id === selected) }, s.label);
     tab.addEventListener("click", () => {
-      if (id === survey) return;
-      survey = id;
+      if (id === selected) return;
+      selected = id;
       showRounds();
       open(sessionStorage.getItem(KEY) ?? "");
     });
@@ -162,9 +167,16 @@ function showRounds() {
 }
 
 async function open(passcode) {
+  const request = ++latest;
+  const survey = selected;
   gateError.hidden = true;
+  // Until this round's rows arrive, the previous round's summary and table are hidden and CSV cannot export.
+  csvButton.disabled = true;
+  report.classList.add("loading");
+  total.textContent = `Loading ${SURVEYS[survey].label}…`;
   try {
-    const rows = await load(passcode);
+    const rows = await load(passcode, survey);
+    if (request !== latest) return;
     if (rows === null) {
       sessionStorage.removeItem(KEY);
       gate.hidden = false;
@@ -174,12 +186,17 @@ async function open(passcode) {
       return;
     }
     sessionStorage.setItem(KEY, passcode);
-    all = rows;
+    shown = { survey, rows };
     gate.hidden = true;
     report.hidden = false;
     render();
+    csvButton.disabled = false;
+    report.classList.remove("loading");
   } catch {
-    gateError.textContent = "Couldn't load the results. Check your connection and try again.";
+    if (request !== latest) return;
+    const message = "Couldn't load the results. Check your connection and try again.";
+    total.textContent = message;
+    gateError.textContent = message;
     gateError.hidden = false;
   }
 }
@@ -188,8 +205,9 @@ gate.addEventListener("submit", (event) => {
   event.preventDefault();
   open(document.getElementById("passcode").value.trim());
 });
-from.addEventListener("change", render);
-to.addEventListener("change", render);
+const rerender = () => { if (!report.classList.contains("loading")) render(); };
+from.addEventListener("change", rerender);
+to.addEventListener("change", rerender);
 document.getElementById("refresh").addEventListener("click", () => open(sessionStorage.getItem(KEY) ?? ""));
 document.getElementById("csv").addEventListener("click", csv);
 

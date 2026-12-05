@@ -317,3 +317,6 @@ th { background: var(--rose-soft); white-space: nowrap; }
 
 /* A text-only "Other" among picture options spans the row. */
 .options.grid .option:not(:has(img)) { grid-column: 1 / -1; }
+
+/* While a round loads, nothing from the round before stays on screen. */
+#report.loading #summary, #report.loading .section, #report.loading .table-wrap { visibility: hidden; }
