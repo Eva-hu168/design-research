@@ -20,6 +20,9 @@ function legend(number, question) {
   return el("legend", {}, el("span", { class: "num" }, `${number}`), el("span", {}, question.title, hint));
 }
 
+// Ranked questions: the option ids in the order she tapped them, first choice first.
+const rankings = new Map();
+const resetters = [];
 function choiceQuestion(number, question) {
   const multi = question.type === "multi";
   const limit = question.pick ?? question.max;
@@ -40,6 +43,7 @@ function choiceQuestion(number, question) {
       parts.push(el("span", { class: "picture" }, el("img", { src: option.img, alt: "", loading: "lazy" }), open));
     }
     parts.push(el("span", { class: "label" }, option.label));
+    if (question.rank) parts.push(el("span", { class: "rank-badge", "aria-hidden": "true" }));
     if (option.note) parts.push(el("span", { class: "note" }, option.note));
     grid.append(el("label", { class: "option" }, ...parts));
   }
@@ -49,7 +53,27 @@ function choiceQuestion(number, question) {
     set.append(el("input", { type: "text", class: "other-text", name: other.other, maxlength: "120", hidden: "",
       placeholder: "Please specify", "aria-label": `${question.short}: other` }));
   }
-  set.addEventListener("change", () => {
+  const showRanks = () => {
+    const order = rankings.get(question.key);
+    for (const box of set.querySelectorAll(`input[name="${question.key}"]`)) {
+      const place = order.indexOf(box.value) + 1;
+      box.closest(".option").querySelector(".rank-badge").textContent = place ? String(place) : "";
+      const name = question.options.find((o) => o.id === box.value).label;
+      box.setAttribute("aria-label", place ? `${name}, choice ${place}` : name);
+    }
+  };
+  if (question.rank) {
+    rankings.set(question.key, []);
+    resetters.push(() => { rankings.set(question.key, []); showRanks(); });
+  }
+  set.addEventListener("change", (event) => {
+    if (question.rank && event.target.name === question.key) {
+      // Unticking an option closes the gap: the picks after it move up one place.
+      const order = rankings.get(question.key).filter((id) => id !== event.target.value);
+      if (event.target.checked) order.push(event.target.value);
+      rankings.set(question.key, order);
+      showRanks();
+    }
     const ticked = set.querySelectorAll(`input[name="${question.key}"]:checked`);
     // Once the limit is reached the rest are disabled, so an answer never has more than `limit` items.
     if (multi) {
@@ -94,7 +118,7 @@ function answers() {
   const row = { survey: CURRENT };
   for (const q of QUESTIONS) {
     if (q.type === "single") row[q.key] = data.get(q.key);
-    if (q.type === "multi") row[q.key] = data.getAll(q.key);
+    if (q.type === "multi") row[q.key] = q.rank ? [...rankings.get(q.key)] : data.getAll(q.key);
     if (q.type === "handles") row[q.key] = data.getAll(q.key).map((h) => h.trim()).filter(Boolean);
     if (q.type === "note") row[q.key] = (data.get(q.key) ?? "").trim() || null;
     const other = q.options?.find((o) => o.other);
@@ -111,7 +135,9 @@ function firstMissing(row) {
   for (const q of QUESTIONS) {
     const value = row[q.key];
     if (q.type === "single" && !value) return [q, "Please answer every question."];
-    if (q.type === "multi" && q.pick && value.length !== q.pick) return [q, `Please pick ${q.pick} for question ${QUESTIONS.indexOf(q) + 1}.`];
+    if (q.type === "multi" && q.pick && value.length !== q.pick) {
+      return [q, `Please ${q.rank ? "rank" : "pick"} ${q.pick} for question ${QUESTIONS.indexOf(q) + 1}.`];
+    }
     if (q.type === "multi" && q.max && !value.length) return [q, `Please pick at least one for question ${QUESTIONS.indexOf(q) + 1}.`];
     const other = q.options?.find((o) => o.other);
     if (other && [].concat(value ?? []).includes(other.id) && !row[other.other]) return [q, "Please fill in \"Other\"."];
@@ -157,6 +183,7 @@ form.addEventListener("submit", async (event) => {
 
 document.getElementById("again").addEventListener("click", () => {
   form.reset();
+  for (const reset of resetters) reset();
   for (const input of host.querySelectorAll("input")) input.disabled = false;
   for (const field of host.querySelectorAll(".other-text")) field.hidden = true;
   thanks.hidden = true;

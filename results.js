@@ -29,13 +29,15 @@ const questions = () => SURVEYS[shown.survey].questions;
 const optionLabel = (q, id) => q.options?.find((o) => o.id === id)?.label ?? id;
 const stamp = (row) => new Date(row.created_at).toLocaleString();
 
-// An answer as text: option labels, with the "Other" text in place of the word Other.
+// An answer as text: option labels, with the "Other" text in place of the word Other; ranked picks are numbered.
 function answerText(q, row) {
   if (q.type === "handles") return (row[q.key] ?? []).join(", ");
   if (q.type === "note") return row[q.key] ?? "";
   const other = q.options.find((o) => o.other);
-  return [].concat(row[q.key] ?? []).map((id) =>
-    other && id === other.id && row[other.other] ? `Other: ${row[other.other]}` : optionLabel(q, id)).join("; ");
+  return [].concat(row[q.key] ?? []).map((id, i) => {
+    const text = other && id === other.id && row[other.other] ? `Other: ${row[other.other]}` : optionLabel(q, id);
+    return q.rank ? `${i + 1}. ${text}` : text;
+  }).join("; ");
 }
 
 async function load(passcode, survey) {
@@ -63,19 +65,33 @@ function heading(number, q) {
 
 function bars(q, rows, number) {
   const counts = new Map(q.options.map((o) => [o.id, 0]));
-  for (const row of rows) for (const v of [].concat(row[q.key] ?? [])) counts.set(v, (counts.get(v) ?? 0) + 1);
+  // places.get(id)[k] counts the respondents who ranked the option (k + 1)th.
+  const places = new Map(q.options.map((o) => [o.id, [0, 0, 0]]));
+  for (const row of rows) {
+    [].concat(row[q.key] ?? []).forEach((v, i) => {
+      counts.set(v, (counts.get(v) ?? 0) + 1);
+      if (q.rank && i < 3) places.get(v)[i] += 1;
+    });
+  }
+  // A ranked option scores 3 points for each first place, 2 for second and 1 for third.
+  const points = (id) => places.get(id).reduce((sum, c, i) => sum + c * (3 - i), 0);
   // Shares are of respondents, also for multi-pick questions, so their shares add up to more than 100%.
   const n = rows.length || 1;
-  const top = Math.max(...counts.values());
+  const score = q.rank ? points : (id) => counts.get(id);
+  const top = Math.max(...q.options.map((o) => score(o.id)));
   const card = el("section", { class: "card" }, heading(number, q));
-  if (q.type === "multi") card.append(el("p", { class: "hint" },
-    `Each respondent picked ${q.pick ?? `up to ${q.max}`}; shares are of respondents.`));
-  for (const [id, count] of [...counts.entries()].sort((a, b) => b[1] - a[1])) {
+  if (q.type === "multi") card.append(el("p", { class: "hint" }, q.rank
+    ? "Ordered by points: 3 for each 1st place, 2 for 2nd, 1 for 3rd. Bars show the share of respondents who ranked it at all."
+    : `Each respondent picked ${q.pick ?? `up to ${q.max}`}; shares are of respondents.`));
+  for (const id of [...counts.keys()].sort((a, b) => score(b) - score(a) || counts.get(b) - counts.get(a))) {
+    const count = counts.get(id);
     const option = q.options.find((o) => o.id === id);
     const share = Math.round((count / n) * 100);
-    const line = el("div", { class: `bar-row${count === top && count > 0 ? " lead" : ""}` });
+    const line = el("div", { class: `bar-row${score(id) === top && top > 0 ? " lead" : ""}` });
     if (option?.img) line.append(el("img", { src: option.img, alt: "" }));
-    line.append(el("span", { class: "bar-label" }, option?.label ?? id, option?.note ? el("small", {}, ` ${option.note}`) : ""),
+    const [first, second, third] = places.get(id) ?? [0, 0, 0];
+    line.append(el("span", { class: "bar-label" }, option?.label ?? id, option?.note ? el("small", {}, ` ${option.note}`) : "",
+        q.rank ? el("span", { class: "ranks" }, `1st ${first} · 2nd ${second} · 3rd ${third} · ${points(id)} pts`) : ""),
       el("span", { class: "bar" }, el("span", { class: "fill", style: `width:${Math.min(share, 100)}%` })),
       el("span", { class: "bar-value" }, `${count} · ${share}%`));
     card.append(line);

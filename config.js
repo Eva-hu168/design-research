@@ -6,7 +6,8 @@ export const SUPABASE_KEY = "sb_publishable_2HmY19jG2l29DA11_XyBGQ_fU3L12QJ";
 export const CURRENT = "microgreen-1205";
 
 // Question types: `single` (one option), `multi` (exactly `pick`, or 1 to `max`), `handles` (up to three
-// Instagram handles) and `note`. An option with `other` names the text column filled when it is chosen.
+// Instagram handles) and `note`. An option with `other` names the text column filled when it is chosen. A `rank`
+// question stores its picks in the order she tapped them, first choice first, and numbers them 1, 2, 3 as she goes.
 // `layout` sizes the option pictures for a phone: `grid` two across, `tall` two across for upright boxes,
 // `small` three across, `list` text rows. Option ids and columns are checked by the database too.
 const BRANDS = [
@@ -39,11 +40,13 @@ export const SURVEYS = {
     questions: [
       { key: "bought_gummies", type: "single", layout: "list", short: "Bought gummies", options: YES_NO,
         title: "Have you ever bought gummy supplements, such as gummy vitamins?" },
-      { key: "brands", type: "multi", pick: 3, layout: "grid", short: "Top 3 brands", options: BRANDS,
-        title: "If you were buying for yourself, which three would you be most likely to buy?" },
-      { key: "products", type: "multi", max: 3, layout: "grid", short: "Herfect gummies",
+      { key: "brands", type: "multi", pick: 3, rank: true, layout: "grid", short: "Top 3 brands", options: BRANDS,
+        title: "If you were buying for yourself, which would you choose? Rank your top three.",
+        hint: "Tap your top choice first, then your second and third." },
+      { key: "products", type: "multi", max: 3, rank: true, layout: "grid", short: "Top Herfect gummies",
         options: [...PRODUCTS, { id: "other", label: "Other", other: "product_other" }],
-        title: "Which Herfect gummies would you be most likely to buy?", hint: "Pick up to three." },
+        title: "Which Herfect gummies would you be most likely to buy? Rank up to three.",
+        hint: "Tap your top choice first. Tap again to remove a pick." },
       { key: "shape", type: "single", layout: "small", short: "Shape", options: SHAPES,
         title: "Which gummy shape would you prefer to take every day?" },
       { key: "packaging", type: "single", layout: "grid", short: "Packaging",
