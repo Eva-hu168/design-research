@@ -16,6 +16,7 @@ Plain HTML, CSS and JavaScript, published with GitHub Pages from `main`. Answers
 | `config.js` | the Supabase URL and publishable key, `CURRENT` (the round the questionnaire collects) and every round's questions with their options, columns and picture layout |
 | `style.css` | both pages |
 | `assets/` | the option images |
+| `web_crawl/` | the Reddit collection script (`crawl.py`, Arctic Shift archive) and the rules every crawl follows; the collected data is kept on the team's shared drive, not here |
 
 Both rounds share one table; each round's required answers are enforced by a database check. To change a question, edit `config.js`; the answer columns and their allowed values are checked by the database too, so a new option needs the table's check constraints updated as well. A new round gets a new survey id in `config.js`, the insert policy and the round check, and a passcode row.
 
