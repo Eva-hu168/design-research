@@ -19,14 +19,14 @@ These come from what went wrong on 2026-12-14; follow them on every run.
 ```bash
 cd web_crawl
 # posts that mention the keywords in the given subreddits
-uv run crawl.py --out out search --subreddit Costco Zepbound ibs --query "fiber gummies" "sour gummies" --after 2024-01-01
+uv run crawl.py search --subreddit Costco Zepbound ibs --query "fiber gummies" "sour gummies" --after 2024-01-01
 # the full comment tree of each post with at least 10 comments
-uv run crawl.py --out out thread --file out/reddit-search.jsonl --min-comments 10
+uv run crawl.py thread --file out/reddit-search.jsonl --min-comments 10
 # or specific posts
-uv run crawl.py --out out thread 1of2tea https://www.reddit.com/r/Costco/comments/1fu0jpy/
+uv run crawl.py thread 1of2tea https://www.reddit.com/r/Costco/comments/1fu0jpy/
 ```
 
-`out/` is git-ignored. Re-running a command skips what is already saved and fetches only what is missing or incomplete.
+Output goes to `web_crawl/out/` wherever the command is run from; that folder is git-ignored. Pass `--out` only with a folder outside this repository (the repository is public). After a run, copy the files to the shared drive (see below). Re-running a command skips what is already saved and fetches only what is missing or incomplete.
 
 | File | One line per |
 |---|---|

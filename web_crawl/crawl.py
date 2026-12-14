@@ -276,7 +276,8 @@ def ids_from_file(path: Path, min_comments: int) -> list[str]:
 
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--out", type=Path, default=Path("out"), help="output folder for JSONL files")
+    # INVARIANT: the default sits next to this script, where web_crawl/.gitignore excludes it; the repo is public.
+    p.add_argument("--out", type=Path, default=Path(__file__).resolve().parent / "out", help="output folder (default: web_crawl/out, git-ignored)")
     sub = p.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("search", help="posts matching keywords in given subreddits")
     s.add_argument("--subreddit", nargs="+", required=True, help="keyword search needs a subreddit; very large ones need short windows")
